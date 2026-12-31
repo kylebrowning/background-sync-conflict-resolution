@@ -13,6 +13,7 @@ import LandmarksShared
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     var navigator: Navigator?
     var notificationService: NotificationService?
+    var landmarkService: LandmarkService?
 
     func application(
         _ application: UIApplication,
@@ -47,7 +48,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .badge, .sound]
+        // Do not show a banner for the landmark that is on the screen
+        if let id = landmarkID(from: notification), navigator?.isViewingLandmark(id: id) == true {
+            return [.sound]
+        }
+        return [.banner, .badge, .sound]
     }
 
     // MARK: - Notification Tap
@@ -56,18 +61,17 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        let userInfo = response.notification.request.content.userInfo
-
-        guard let landmarkId = userInfo["landmarkId"] as? String,
-              let id = UUID(uuidString: landmarkId) else {
+        guard let id = landmarkID(from: response.notification),
+              let landmark = try? await landmarkService?.fetchLandmark(id) else {
             return
         }
+        navigator?.navigate(to: .landmarks(.detail(landmark)))
+    }
 
-        // Use the navigator to deep link to the landmark
-        await MainActor.run {
-            if let landmark = Landmark.sampleData.first(where: { $0.id == id }) {
-                navigator?.navigate(to: .landmarks(.detail(landmark)))
-            }
-        }
+    /// The server puts the deep link next to `aps` in the payload.
+    private func landmarkID(from notification: UNNotification) -> String? {
+        let userInfo = notification.request.content.userInfo
+        guard userInfo["deep_link_type"] as? String == "landmark" else { return nil }
+        return userInfo["deep_link_id"] as? String
     }
 }

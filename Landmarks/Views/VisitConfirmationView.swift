@@ -10,6 +10,8 @@ import SwiftUI
 struct VisitConfirmationView: View {
     let landmark: Landmark
     @Binding var path: [Screen]
+    @Environment(\.reservationService) private var reservationService
+    @State private var visitDate: Date?
 
     var body: some View {
         VStack(spacing: 32) {
@@ -25,7 +27,7 @@ struct VisitConfirmationView: View {
                     .font(.title)
                     .fontWeight(.bold)
 
-                Text("You're all set to visit \(landmark.name).")
+                Text("You're all set to visit \(landmark.name)\(visitDate.map { " on \($0.formatted(date: .long, time: .omitted))" } ?? "").")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -50,6 +52,11 @@ struct VisitConfirmationView: View {
         }
         .navigationTitle("Confirmation")
         .navigationBarBackButtonHidden()
+        .onAppear {
+            guard visitDate == nil else { return }
+            let tomorrow = Date.now.addingTimeInterval(24 * 60 * 60)
+            visitDate = try? reservationService.create(landmark.id, tomorrow, 1, "").date
+        }
         .toolbar(.hidden, for: .tabBar)
     }
 }
@@ -63,4 +70,5 @@ struct VisitConfirmationView: View {
             path: $path
         )
     }
+    .services(.preview)
 }

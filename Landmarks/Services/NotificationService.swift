@@ -7,6 +7,8 @@
 //
 
 import Foundation
+import UIKit
+import UserNotifications
 import LandmarksShared
 
 // MARK: - Notification Service
@@ -35,15 +37,18 @@ extension NotificationService {
                 )
             },
             unregisterToken: { token in
-                let input = DeviceRegistrationInput(token: token)
-                _ = try await client.post(
-                    baseURL.appendingPathComponent("notifications/unregister"),
-                    try JSONEncoder().encode(input)
+                _ = try await client.delete(
+                    baseURL.appendingPathComponent("notifications/unregister/\(token)")
                 )
             },
             requestPermission: {
                 let center = UNUserNotificationCenter.current()
-                return try await center.requestAuthorization(options: [.alert, .badge, .sound])
+                let granted = try await center.requestAuthorization(options: [.alert, .badge, .sound])
+                if granted {
+                    // iOS gives the token to the app delegate
+                    await UIApplication.shared.registerForRemoteNotifications()
+                }
+                return granted
             }
         )
     }

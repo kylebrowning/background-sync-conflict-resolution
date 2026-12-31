@@ -98,6 +98,13 @@ final class Navigator {
         }
     }
 
+    /// Returns true if the user looks at the detail screen of this landmark.
+    func isViewingLandmark(id: String) -> Bool {
+        guard selectedTab == .landmarks,
+              case .landmarks(.detail(let landmark)) = landmarksPath.last else { return false }
+        return landmark.id.uuidString == id
+    }
+
     // MARK: - State Restoration
 
     /// The state that can be persisted and restored.
@@ -154,7 +161,8 @@ final class Navigator {
         // Example URL scheme: landmarks://landmark/golden-gate-bridge
         // or: landmarks://category/mountains
 
-        let pathComponents = url.pathComponents.filter { $0 != "/" }
+        // The host is the first part of the route.
+        let pathComponents = [url.host()].compactMap { $0 } + url.pathComponents.filter { $0 != "/" }
         guard let first = pathComponents.first else { return nil }
 
         switch first {

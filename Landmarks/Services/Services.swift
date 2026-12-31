@@ -28,7 +28,8 @@ extension Services {
     /// Live services connecting to real backend.
     @MainActor
     static func live(baseURL: URL, modelContext: ModelContext) -> Services {
-        let networkClient = NetworkClient.live
+        let auth = AuthService.live(client: .live(), baseURL: baseURL)
+        let networkClient = NetworkClient.live(loadToken: auth.loadToken)
         let cache = TieredCache(
             memory: MemoryCache(maxItemsPerType: 100),
             disk: DiskCache()
@@ -41,7 +42,7 @@ extension Services {
                 cache: cache
             ),
             analytics: .live,
-            auth: .live(client: networkClient, baseURL: baseURL),
+            auth: auth,
             notifications: .live(client: networkClient, baseURL: baseURL),
             favorites: .live(modelContext: modelContext),
             reservations: .live(modelContext: modelContext)

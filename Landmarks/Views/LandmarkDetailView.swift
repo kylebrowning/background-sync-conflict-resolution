@@ -3,11 +3,17 @@
 //  Landmarks
 //
 
+import SwiftData
 import SwiftUI
 
 struct LandmarkDetailView: View {
     let landmark: Landmark
-    @Environment(\.landmarkService) private var landmarkService
+    @Environment(\.favoritesService) private var favoritesService
+    @Query private var favorites: [StoredFavorite]
+
+    private var isFavorite: Bool {
+        favorites.contains { $0.landmarkID == landmark.id }
+    }
 
     var body: some View {
         ScrollView {
@@ -99,11 +105,9 @@ struct LandmarkDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    Task {
-                        try? await landmarkService.toggleFavorite(landmark)
-                    }
+                    try? favoritesService.toggle(landmark.id)
                 } label: {
-                    Image(systemName: landmark.isFeatured ? "heart.fill" : "heart")
+                    Image(systemName: isFavorite ? "heart.fill" : "heart")
                 }
             }
         }
@@ -115,4 +119,5 @@ struct LandmarkDetailView: View {
         LandmarkDetailView(landmark: Landmark.sampleData[0])
     }
     .services(.preview)
+    .modelContainer(for: StoredFavorite.self, inMemory: true)
 }

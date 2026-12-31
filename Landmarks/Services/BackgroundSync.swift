@@ -2,29 +2,27 @@
 //  BackgroundSync.swift
 //  Landmarks
 //
-//  Registers and handles BGTaskScheduler tasks for periodic sync.
-//  Pushes dirty data to the server even when the app isn't active.
+//  Registers and handles the background task that syncs reservations.
+//  The task identifier must also be in Landmarks-Info.plist.
 //
 
 import BackgroundTasks
-import SwiftData
-import UIKit
 
 enum BackgroundSync {
     static let taskIdentifier = "com.landmarks.sync"
 
-    /// Register the background task. Call once during app launch.
-    static func register() {
+    /// Call this one time, before the app finishes its launch.
+    static func register(syncStore: SyncStore) {
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: taskIdentifier,
-            using: nil
+            using: .main
         ) { task in
-            guard let task = task as? BGProcessingTask else { return }
-            handleSync(task: task)
+            MainActor.assumeIsolated {
+                handleSync(task: task, syncStore: syncStore)
+            }
         }
     }
 
-    /// Schedule the next background sync.
     static func scheduleNextSync() {
         let request = BGProcessingTaskRequest(identifier: taskIdentifier)
         request.requiresNetworkConnectivity = true
@@ -37,21 +35,12 @@ enum BackgroundSync {
         }
     }
 
-    private static func handleSync(task: BGProcessingTask) {
-        // Schedule the next sync before doing work
+    private static func handleSync(task: BGTask, syncStore: SyncStore) {
         scheduleNextSync()
 
         let syncTask = Task {
             do {
-                let container = try ModelContainer(
-                    for: StoredFavorite.self, StoredReservation.self
-                )
-                let context = ModelContext(container)
-                let engine = SyncEngine(
-                    networkClient: .live,
-                    baseURL: URL(string: "http://localhost:8080")!
-                )
-                _ = try await engine.sync(modelContext: context)
+                try await syncStore.sync()
                 task.setTaskCompleted(success: true)
             } catch {
                 task.setTaskCompleted(success: false)

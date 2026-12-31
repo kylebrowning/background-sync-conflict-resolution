@@ -9,8 +9,7 @@
 import SwiftUI
 
 struct LoginView: View {
-    @Environment(\.authService) private var authService
-    @State private var authStore: AuthStore?
+    @Environment(AuthStore.self) private var authStore
     @State private var email = ""
     @State private var password = ""
     @State private var isSignUp = false
@@ -53,7 +52,7 @@ struct LoginView: View {
             .padding(.horizontal)
 
             // Error message
-            if let error = authStore?.error {
+            if let error = authStore.error {
                 Text(error)
                     .font(.caption)
                     .foregroundStyle(.red)
@@ -62,16 +61,15 @@ struct LoginView: View {
 
             // Submit button
             Button {
-                guard let store = authStore else { return }
                 Task {
                     if isSignUp {
-                        await store.signup(email: email, password: password)
+                        await authStore.signup(email: email, password: password)
                     } else {
-                        await store.login(email: email, password: password)
+                        await authStore.login(email: email, password: password)
                     }
                 }
             } label: {
-                if authStore?.isLoading == true {
+                if authStore.isLoading {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                 } else {
@@ -82,7 +80,7 @@ struct LoginView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(email.isEmpty || password.isEmpty || authStore?.isLoading == true)
+            .disabled(email.isEmpty || password.isEmpty || authStore.isLoading)
             .padding(.horizontal)
 
             // Toggle mode
@@ -99,15 +97,10 @@ struct LoginView: View {
 
             Spacer()
         }
-        .onAppear {
-            if authStore == nil {
-                authStore = AuthStore(authService: authService)
-            }
-        }
     }
 }
 
 #Preview {
     LoginView()
-        .environment(\.authService, .preview)
+        .environment(AuthStore(authService: .preview))
 }

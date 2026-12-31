@@ -15,17 +15,12 @@ final class AuthStore {
     var isLoading = false
     var error: String?
 
-    private var token: String?
     private let authService: AuthService
 
     init(authService: AuthService) {
         self.authService = authService
 
-        // Check for existing token on init
-        if let savedToken = authService.loadToken() {
-            self.token = savedToken
-            self.isAuthenticated = true
-        }
+        isAuthenticated = authService.loadToken() != nil
     }
 
     func login(email: String, password: String) async {
@@ -33,11 +28,12 @@ final class AuthStore {
         error = nil
 
         do {
-            let token = try await authService.login(email, password)
-            self.token = token
+            _ = try await authService.login(email, password)
             isAuthenticated = true
+        } catch NetworkError.clientError(401) {
+            self.error = "Invalid email or password."
         } catch {
-            self.error = error.localizedDescription
+            self.error = "Couldn't sign in. Try again."
         }
 
         isLoading = false
@@ -48,11 +44,12 @@ final class AuthStore {
         error = nil
 
         do {
-            let token = try await authService.signup(email, password)
-            self.token = token
+            _ = try await authService.signup(email, password)
             isAuthenticated = true
+        } catch NetworkError.clientError(409) {
+            self.error = "That email already has an account. Sign in instead."
         } catch {
-            self.error = error.localizedDescription
+            self.error = "Couldn't create your account. Try again."
         }
 
         isLoading = false
@@ -60,7 +57,6 @@ final class AuthStore {
 
     func logout() {
         authService.clearToken()
-        token = nil
         isAuthenticated = false
         error = nil
     }

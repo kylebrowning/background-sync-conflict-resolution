@@ -8,7 +8,7 @@ struct NotificationController: RouteCollection {
         let protected = notifications.grouped(JWTAuthMiddleware())
 
         protected.post("register", use: registerDevice)
-        protected.delete("unregister", use: unregisterDevice)
+        protected.delete("unregister", ":token", use: unregisterDevice)
         protected.post("send", use: sendNotification)
     }
 
@@ -38,10 +38,12 @@ struct NotificationController: RouteCollection {
 
     @Sendable
     func unregisterDevice(req: Request) async throws -> HTTPStatus {
-        let input = try req.content.decode(DeviceRegistrationInput.self)
+        let user = try req.auth.require(AuthenticatedUser.self)
+        let token = try req.parameters.require("token")
 
         try await DeviceToken.query(on: req.db)
-            .filter(\.$token == input.token)
+            .filter(\.$token == token)
+            .filter(\.$user.$id == user.id)
             .delete()
 
         return .noContent

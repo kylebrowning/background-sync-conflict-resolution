@@ -40,40 +40,30 @@ extension NetworkClient {
 // MARK: - Live Implementation
 
 extension NetworkClient {
-    static var live: NetworkClient {
-        let session = URLSession.shared
+    /// Creates a client that sends the token with each request.
+    /// `loadToken` runs for each request, so a new token is used after the user signs in.
+    static func live(loadToken: @escaping @Sendable () -> String? = { nil }) -> NetworkClient {
+        let send: @Sendable (String, URL, Data?) async throws -> Data = { method, url, body in
+            var request = URLRequest(url: url)
+            request.httpMethod = method
+            if let body {
+                request.httpBody = body
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
+            if let token = loadToken() {
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+
+            let (data, response) = try await URLSession.shared.data(for: request)
+            try validateResponse(response)
+            return data
+        }
 
         return NetworkClient(
-            get: { url in
-                let (data, response) = try await session.data(from: url)
-                try validateResponse(response)
-                return data
-            },
-            post: { url, body in
-                var request = URLRequest(url: url)
-                request.httpMethod = "POST"
-                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                request.httpBody = body
-                let (data, response) = try await session.data(for: request)
-                try validateResponse(response)
-                return data
-            },
-            put: { url, body in
-                var request = URLRequest(url: url)
-                request.httpMethod = "PUT"
-                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                request.httpBody = body
-                let (data, response) = try await session.data(for: request)
-                try validateResponse(response)
-                return data
-            },
-            delete: { url in
-                var request = URLRequest(url: url)
-                request.httpMethod = "DELETE"
-                let (data, response) = try await session.data(for: request)
-                try validateResponse(response)
-                return data
-            }
+            get: { url in try await send("GET", url, nil) },
+            post: { url, body in try await send("POST", url, body) },
+            put: { url, body in try await send("PUT", url, body) },
+            delete: { url in try await send("DELETE", url, nil) }
         )
     }
 }

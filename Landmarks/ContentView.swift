@@ -6,16 +6,30 @@
 import SwiftUI
 
 struct ContentView: View {
-    @Environment(\.landmarkService) private var landmarkService
-    @State private var navigator = Navigator()
+    @Environment(AuthStore.self) private var authStore
+    @Environment(\.notificationService) private var notificationService
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
+        if authStore.isAuthenticated {
+            tabs
+        } else {
+            LoginView()
+        }
+    }
+
+    private var tabs: some View {
         @Bindable var navigator = navigator
 
-        TabView(selection: $navigator.selectedTab) {
+        return TabView(selection: $navigator.selectedTab) {
             NavigationStack(path: $navigator.landmarksPath) {
                 LandmarkListView()
                     .screenDestination(path: $navigator.landmarksPath)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Sign Out") { authStore.logout() }
+                        }
+                    }
             }
             .tabItem { Label("Landmarks", systemImage: "map") }
             .tag(Navigator.Tab.landmarks)
@@ -34,7 +48,10 @@ struct ContentView: View {
             .tabItem { Label("Deep Links", systemImage: "link") }
             .tag(Navigator.Tab.deepLinks)
         }
-        .environment(navigator)
+        .task {
+            // The user is signed in when this view appears.
+            _ = try? await notificationService.requestPermission()
+        }
         .onOpenURL { url in
             navigator.handleDeepLink(url)
         }
@@ -50,4 +67,6 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .services(.preview)
+        .environment(AuthStore(authService: .preview))
+        .environment(Navigator())
 }
